@@ -21,28 +21,40 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     // let bin_path = libs_path.join(SCOTLAND2_LIB_NAME);
     // assert!(bin_path.with_extension("so").exists(), "lib_path does not exist: {}", bin_path.display());
 
-    eprintln!("Generating bindings for scotland2");
+    eprintln!(
+        "Generating bindings for scotland2 {}",
+        headers_path.display()
+    );
     // The bindgen::Builder is the main entry point
     // to bindgen, and lets you build up options for
     // the resulting bindings.
 
-    let header_path = headers_path
-        .join(SCOTLAND2_PACKAGE_NAME)
-        .join("shared")
-        .join(SCOTLAND2_HEADER);
-
     // if std::env::var("RUST_BINDGEN").is_ok() {
-    let bindings = bindgen::Builder::default()
+    let mut builder = bindgen::Builder::default()
         // The input header we would like to generate
         // bindings for.
         // .header(header_path.to_str().unwrap())
         .generate_cstr(true)
         .clang_arg("-includestdint.h")
         .clang_arg("-includestdbool.h")
-        .header(header_path.to_str().unwrap())
+        .clang_arg("-includestddef.h")
+        .clang_arg(format!("-isystem{}", headers_path.display()))
+        .header(
+            manifest_path
+                .join("wrapper.h")
+                .to_string_lossy()
+                .to_string(),
+        )
         // Tell cargo to invalidate the built crate whenever any of the
         // included header files changed.
-        .parse_callbacks(Box::new(bindgen::CargoCallbacks::new()))
+        .parse_callbacks(Box::new(bindgen::CargoCallbacks::new()));
+
+        // add this clang arg to stub jni.h on non-android targets
+    if !cfg!(target_os = "android") {
+        builder = builder.clang_arg("-isystem./");
+    }
+
+    let bindings = builder
         // Finish the builder and generate the bindings.
         .generate()
         // Unwrap the Result and panic on failure.
