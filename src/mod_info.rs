@@ -1,25 +1,18 @@
 use std::{
-    ffi::{CStr, CString},
+    ffi::CStr,
     fmt::{self, Display, Formatter},
 };
 
 use crate::scotland2_raw::CModInfo;
 
 #[derive(Debug, Clone, Default, Hash, PartialEq, Eq, PartialOrd, Ord)]
-pub struct ModInfoBuf {
+pub struct ModInfo {
     pub id: String,
     pub version: String,
     pub version_long: usize,
 }
 
-#[derive(Debug, Clone, Hash, PartialEq, Eq, PartialOrd, Ord)]
-pub struct ModInfo<'a> {
-    pub id: &'a CStr,
-    pub version: &'a CStr,
-    pub version_long: usize,
-}
-
-impl ModInfoBuf {
+impl ModInfo {
     pub fn new(id: String, version: String, version_long: usize) -> Self {
         Self {
             id,
@@ -27,20 +20,32 @@ impl ModInfoBuf {
             version_long,
         }
     }
+
+    pub fn into_c(self) -> CModInfo {
+        self.into()
+    }
+    
+    /// Converts the ModInfo into a raw pointer to CModInfo.
+    /// The caller is responsible for freeing the memory.
+    pub fn into_c_raw(self) -> *mut CModInfo {
+        Box::into_raw(Box::new(self.into_c()))
+    }
+
+    pub fn from_c(cmodinfo: &CModInfo) -> ModInfo {
+        cmodinfo.into()
+    }
+
+    /// # Safety
+    /// The pointer must be valid and point to a properly initialized CModInfo. e.g `ModInfo::into_c_raw()`
+    pub unsafe fn from_c_raw(cmodinfo: *mut CModInfo) -> ModInfo {
+        let boxed = unsafe { Box::from_raw(cmodinfo)};
+        boxed.as_ref().into()
+    }
 }
 
 // Implementing From trait for conversion from ModInfoBuf to CModInfo
-impl From<ModInfoBuf> for CModInfo {
-    fn from(val: ModInfoBuf) -> Self {
-        CModInfo {
-            id: CString::new(val.id).unwrap().into_raw(),
-            version: CString::new(val.version).unwrap().into_raw(),
-            version_long: val.version_long as u64,
-        }
-    }
-}
-impl From<CModInfo> for ModInfoBuf {
-    fn from(val: CModInfo) -> Self {
+impl From<&CModInfo> for ModInfo {
+    fn from(val: &CModInfo) -> Self {
         Self {
             id: unsafe { CStr::from_ptr(val.id) }
                 .to_string_lossy()
@@ -53,49 +58,14 @@ impl From<CModInfo> for ModInfoBuf {
     }
 }
 
-// Implementing From trait for conversion from CModInfo to ModInfo
-impl From<CModInfo> for ModInfo<'_> {
-    fn from(val: CModInfo) -> Self {
-        Self {
-            id: unsafe { CStr::from_ptr(val.id) },
-            version: unsafe { CStr::from_ptr(val.version) },
-            version_long: val.version_long as usize,
-        }
-    }
-}
 
 // display
-
-impl Display for ModInfoBuf {
+impl Display for ModInfo {
     fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
         write!(
             f,
             "ModInfoBuf {{ id: {}, version: {}, version_long: {} }}",
             self.id, self.version, self.version_long
-        )
-    }
-}
-
-impl Display for ModInfo<'_> {
-    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
-        write!(
-            f,
-            "ModInfo {{ id: {}, version: {}, version_long: {} }}",
-            self.id.to_string_lossy(),
-            self.version.to_string_lossy(),
-            self.version_long
-        )
-    }
-}
-
-impl Display for CModInfo {
-    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
-        write!(
-            f,
-            "CModInfo {{ id: {}, version: {}, version_long: {} }}",
-            unsafe { CStr::from_ptr(self.id) }.to_string_lossy(),
-            unsafe { CStr::from_ptr(self.version) }.to_string_lossy(),
-            self.version_long
         )
     }
 }
