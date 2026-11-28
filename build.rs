@@ -1,29 +1,10 @@
+use quest_build_helper::qpm;
 use std::{
     env, fs,
     path::{Path, PathBuf},
-    process::Command,
 };
 
-fn restore(manifest: &Path, output: &Path) -> Result<PathBuf, Box<dyn std::error::Error>> {
-    for file in ["qpm2.json", "qpm2.shared.json"] {
-        let source = manifest.join(file);
-        println!("cargo:rerun-if-changed={}", source.display());
-        fs::copy(source, output.join(file))?;
-    }
-
-    let qpm = env::var_os("QPM_PATH").unwrap_or_else(|| "qpm2".into());
-    let status = Command::new(qpm)
-        .current_dir(output)
-        .arg("restore")
-        .status()?;
-    if !status.success() {
-        return Err(format!("QPM2 restore failed with {status}").into());
-    }
-    Ok(output.join("extern"))
-}
-
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    println!("cargo:rerun-if-env-changed=QPM_PATH");
     println!("cargo:rerun-if-env-changed=SCOTLAND2_EXTERN_DIR");
     println!("cargo:rerun-if-env-changed=CARGO_NDK_SYSROOT_PATH");
 
@@ -32,7 +13,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     fs::create_dir_all(&output)?;
     let extern_dir = match env::var_os("SCOTLAND2_EXTERN_DIR") {
         Some(path) => PathBuf::from(path),
-        None => restore(&manifest, &output)?,
+        None => qpm::restore(&manifest, true)?.join("extern"),
     };
 
     let includes = extern_dir.join("includes");
