@@ -17,4 +17,4 @@ link = []
 
 [build-dependencies]
 bindgen = { version = "0.72", default-features = false, features = ["runtime"] }
-quest_build_helper = { git = "https://github.com/FrozenAlex/quest-hook-rs.git", rev = "60e99ce6eba1e5700323d5e0871a8e6139e31aab", package = "quest_build_helper" }
+quest_build_helper = { git = "https://github.com/QuestPackageManager/quest-hook-rs.git", branch = "master", package = "quest_build_helper" }
